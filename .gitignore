@@ -6,3 +6,5 @@ __pycache__/
 ig_dashboard.db
 server.log
 uploads/
+.env.local
+.vercel/

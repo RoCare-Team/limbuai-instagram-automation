@@ -16,9 +16,9 @@ export const icons = {
       <circle cx="17.5" cy="6.5" r="1" fill="currentColor" />
     </svg>
   ),
-  rules: (
+  messages: (
     <svg {...base}>
-      <path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z" />
+      <path d="M21 15a3 3 0 0 1-3 3H8l-5 4V6a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3z" />
     </svg>
   ),
   publish: (

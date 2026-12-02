@@ -198,14 +198,12 @@ export default function PostDrawer({ post, ownUsername, onClose, onChanged }) {
   const [insights, setInsights] = useState(empty);
   const [comments, setComments] = useState(empty);
   const [sent, setSent] = useState(empty);
-  const [dms, setDms] = useState(empty);
   const [tab, setTab] = useState("comments");
   const open = Boolean(post);
 
   const reload = useCallback((p) => {
     load(setComments, api.comments(p.id));
     load(setSent, api.replies({ kind: "comment", media_id: p.id }));
-    load(setDms, api.replies({ kind: "dm", limit: 50 }));
   }, []);
 
   useEffect(() => {
@@ -231,7 +229,6 @@ export default function PostDrawer({ post, ownUsername, onClose, onChanged }) {
   const tabs = [
     { id: "comments", label: "Comments", count: comments.data.length },
     { id: "sent", label: "Replies sent", count: sent.data.length },
-    { id: "dms", label: "DM replies", count: dms.data.length },
   ];
 
   return (
@@ -338,7 +335,7 @@ export default function PostDrawer({ post, ownUsername, onClose, onChanged }) {
             {tab === "sent" && (
               <ListState
                 state={sent}
-                emptyText="No replies sent from this dashboard on this post yet. Auto-replies and manual replies show up here."
+                emptyText="No replies sent from this dashboard on this post yet."
               >
                 {sent.data.map((r) => (
                   <SentRow key={r.id} row={r} kind="comment" />
@@ -346,18 +343,6 @@ export default function PostDrawer({ post, ownUsername, onClose, onChanged }) {
               </ListState>
             )}
 
-            {tab === "dms" && (
-              <>
-                <div className="hint" style={{ marginBottom: 6 }}>
-                  DMs aren't linked to a specific post, so this shows the latest DM auto-replies across your account.
-                </div>
-                <ListState state={dms} emptyText="No DM replies sent yet">
-                  {dms.data.map((r) => (
-                    <SentRow key={r.id} row={r} kind="dm" />
-                  ))}
-                </ListState>
-              </>
-            )}
           </div>
         )}
       </aside>

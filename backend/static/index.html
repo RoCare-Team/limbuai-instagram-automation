@@ -246,10 +246,6 @@
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor"/></svg>
       Posts &amp; comments
     </button>
-    <button class="nav" data-view="rules">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg>
-      Auto-replies <span class="count" id="nav-rules">0</span>
-    </button>
     <button class="nav" data-view="publish">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
       Create post
@@ -303,8 +299,8 @@
       <div class="view active" id="view-overview">
         <div class="stats">
           <div class="card stat"><div class="l">Posts</div><div class="v" id="st-posts">—</div><div class="f" id="st-type">&nbsp;</div></div>
-          <div class="card stat"><div class="l">Active rules</div><div class="v" id="st-rules">—</div><div class="f" id="st-rules-f">&nbsp;</div></div>
-          <div class="card stat"><div class="l">Auto-replies sent</div><div class="v" id="st-auto">—</div><div class="f" id="st-auto-f">&nbsp;</div></div>
+          <div class="card stat"><div class="l">Comment replies</div><div class="v" id="st-comments">—</div><div class="f">sent by you</div></div>
+          <div class="card stat"><div class="l">Direct messages</div><div class="v" id="st-dms">—</div><div class="f">sent by you</div></div>
           <div class="card stat"><div class="l">Failed events</div><div class="v" id="st-fail">—</div><div class="f">from activity log</div></div>
         </div>
 
@@ -337,40 +333,6 @@
         </div>
         <div class="media-grid" id="media-grid"></div>
         <div style="text-align:center; margin-top:18px;"><button class="btn" id="more-btn" style="display:none;" onclick="loadMore()">Load more</button></div>
-      </div>
-
-      <!-- ============ RULES ============ -->
-      <div class="view" id="view-rules">
-        <div class="section-head">
-          <div><div class="h2">Keyword auto-replies</div><div class="sub">When a new comment or DM matches a keyword, the reply is sent automatically via the webhook.</div></div>
-          <div class="tabs" role="tablist">
-            <button class="tab active" data-kind="comments">Comments</button>
-            <button class="tab" data-kind="dms">Direct messages</button>
-          </div>
-        </div>
-
-        <div class="card pad section">
-          <form class="rule-form" id="rule-form">
-            <div><label class="lbl" for="rule-keyword">Keyword</label><input class="input" id="rule-keyword" placeholder="price" required></div>
-            <div><label class="lbl" for="rule-reply">Reply</label><input class="input" id="rule-reply" placeholder="Hi! Check your DMs for pricing 💌" required></div>
-            <div><label class="lbl" for="rule-match">Match</label>
-              <select class="input" id="rule-match"><option value="contains">Contains</option><option value="exact">Exact match</option></select>
-            </div>
-            <button class="btn primary" type="submit">Add rule</button>
-          </form>
-        </div>
-
-        <div class="card section">
-          <div class="row pad" style="padding-bottom:12px;"><div class="h2" id="rules-title">Comment rules</div><span class="spacer"></span><span class="sub" id="rules-count"></span></div>
-          <div id="rules-list"></div>
-        </div>
-
-        <div class="card pad section">
-          <div class="h2">Test your rules</div>
-          <div class="sub" style="margin-bottom:12px;">Type a sample message to see which reply would be sent. Rules are checked newest first, only active rules count.</div>
-          <div class="tester"><input class="input" id="test-text" placeholder="e.g. what's the price?"></div>
-          <div class="test-result" id="test-result"></div>
-        </div>
       </div>
 
       <!-- ============ PUBLISH ============ -->
@@ -418,10 +380,9 @@
       <!-- ============ ACTIVITY ============ -->
       <div class="view" id="view-activity">
         <div class="section-head">
-          <div><div class="h2">Activity log</div><div class="sub">Webhooks, auto-replies, manual actions and logins. Refreshes every 10 seconds.</div></div>
+          <div><div class="h2">Activity log</div><div class="sub">Webhooks, manual actions and logins. Refreshes every 10 seconds.</div></div>
           <div class="filters" id="log-filters">
             <button class="btn sm primary" data-filter="all">All</button>
-            <button class="btn sm" data-filter="auto">Auto-replies</button>
             <button class="btn sm" data-filter="manual">Manual</button>
             <button class="btn sm" data-filter="failed">Failed</button>
           </div>
@@ -439,7 +400,7 @@
           <dl class="kv" id="account-kv"></dl>
         </div>
         <div class="card pad section">
-          <div class="h2" style="margin-bottom:4px;">Webhook (real-time auto-replies)</div>
+          <div class="h2" style="margin-bottom:4px;">Webhook (event notifications)</div>
           <div class="sub" style="margin-bottom:14px;">Meta App Dashboard → Instagram → Webhooks. Subscribe to <code>comments</code> and <code>messages</code>. The URL must be public HTTPS — use a tunnel like ngrok when testing locally.</div>
           <dl class="kv">
             <dt>Callback URL</dt><dd class="copy"><span class="code" id="wh-url">—</span><button class="btn sm" data-copy="wh-url">Copy</button></dd>
@@ -540,7 +501,7 @@ $("theme-toggle").onclick = (e) => {
   try{ localStorage.setItem("theme", next); }catch(_){}
 };
 
-const TITLES = {overview:"Overview", posts:"Posts & comments", rules:"Auto-replies", publish:"Create post", activity:"Activity", settings:"Settings"};
+const TITLES = {overview:"Overview", posts:"Posts & comments", publish:"Create post", activity:"Activity", settings:"Settings"};
 function go(view){
   document.querySelectorAll(".nav").forEach(n => n.classList.toggle("active", n.dataset.view === view));
   document.querySelectorAll(".view").forEach(v => v.classList.toggle("active", v.id === "view-" + view));
@@ -560,7 +521,7 @@ document.addEventListener("click", (e) => {
 });
 $("menu-btn").onclick = () => $("sidebar").classList.toggle("open");
 
-const state = {auth:null, profile:null, media:[], next:null, mediaLoaded:false, ruleKind:"comments", rules:{comments:[], dms:[]}, logs:[], logFilter:"all"};
+const state = {auth:null, profile:null, media:[], next:null, mediaLoaded:false, logs:[], logFilter:"all"};
 
 // ---------------------------------------------------------------------------
 // Auth
@@ -620,14 +581,8 @@ async function loadProfile(){
 async function loadStats(){
   try{
     const s = await jget("/api/stats");
-    const [cr, dr] = await Promise.all([jget("/api/rules/comments"), jget("/api/rules/dms")]);
-    state.rules.comments = cr; state.rules.dms = dr;
-    const active = [...cr, ...dr].filter(r => r.is_active).length;
-    $("st-rules").textContent = active;
-    $("st-rules-f").textContent = `${cr.length} comment · ${dr.length} DM`;
-    $("nav-rules").textContent = cr.length + dr.length;
-    $("st-auto").textContent = fmtNum(s.auto_comment_replies + s.auto_dm_replies);
-    $("st-auto-f").textContent = `${s.auto_comment_replies} comments · ${s.auto_dm_replies} DMs`;
+    $("st-comments").textContent = fmtNum(s.comment_replies);
+    $("st-dms").textContent = fmtNum(s.dm_replies);
     $("st-fail").textContent = fmtNum(s.failures);
     renderChecklist();
   }catch(e){}
@@ -635,13 +590,11 @@ async function loadStats(){
 
 function renderChecklist(){
   const s = state.auth || {};
-  const hasRules = state.rules.comments.length + state.rules.dms.length > 0;
   const webhookHit = state.logs.some(l => l.event_type === "webhook_received");
   const isLocal = /localhost|127\.0\.0\.1/.test(location.hostname);
   const items = [
     [s.connected && state.profile, "Instagram account connected", state.profile ? "@" + state.profile.username : "Check your access token"],
     [s.app_configured, "Instagram login configured", "Set IG_APP_ID and IG_APP_SECRET in .env"],
-    [hasRules, "At least one auto-reply rule", "Add rules under Auto-replies"],
     [!isLocal, "Deployed on a public URL", "Webhooks need public HTTPS (deploy or use ngrok)"],
     [webhookHit, "Webhook receiving events", "Connect the webhook in Meta App Dashboard"],
   ];
@@ -778,68 +731,6 @@ $("drawer-comments").addEventListener("submit", async (e) => {
 });
 
 // ---------------------------------------------------------------------------
-// Rules
-// ---------------------------------------------------------------------------
-document.querySelectorAll(".tab").forEach(t => t.onclick = () => {
-  document.querySelectorAll(".tab").forEach(x => x.classList.toggle("active", x === t));
-  state.ruleKind = t.dataset.kind;
-  $("rules-title").textContent = t.dataset.kind === "comments" ? "Comment rules" : "DM rules";
-  loadRules();
-});
-
-async function loadRules(){
-  const kind = state.ruleKind;
-  try{ state.rules[kind] = await jget(`/api/rules/${kind}`); }
-  catch(e){ $("rules-list").innerHTML = `<div class="empty">Could not load rules: ${esc(e.message)}</div>`; return; }
-  renderRules();
-  loadStats();
-}
-function renderRules(){
-  const rules = state.rules[state.ruleKind];
-  $("rules-count").textContent = `${rules.filter(r => r.is_active).length} active of ${rules.length}`;
-  $("rules-list").innerHTML = rules.length ? rules.map(r => `
-    <div class="rule ${r.is_active ? "" : "off"}" data-id="${r.id}">
-      <label class="switch" title="${r.is_active ? "Active" : "Paused"}"><input type="checkbox" ${r.is_active ? "checked" : ""}><span></span></label>
-      <div><span class="kw">${esc(r.keyword)}</span> <span class="badge">${esc(r.match_type)}</span><div class="reply">${esc(r.reply_text)}</div></div>
-      <button class="btn sm danger" data-del>Delete</button>
-    </div>`).join("") : '<div class="empty" style="border-top:1px solid var(--border);">No rules yet — add your first keyword above.</div>';
-  runTest();
-}
-$("rules-list").addEventListener("change", async (e) => {
-  const row = e.target.closest(".rule"); if(!row) return;
-  try{ await jsend("PATCH", `/api/rules/${state.ruleKind}/${row.dataset.id}`, {is_active: e.target.checked}); loadRules(); }
-  catch(err){ toast(err.message, "err"); e.target.checked = !e.target.checked; }
-});
-$("rules-list").addEventListener("click", async (e) => {
-  if(!e.target.closest("[data-del]")) return;
-  const row = e.target.closest(".rule");
-  if(!confirm("Delete this rule?")) return;
-  try{ await api(`/api/rules/${state.ruleKind}/${row.dataset.id}`, {method:"DELETE"}); toast("Rule deleted"); loadRules(); }
-  catch(err){ toast(err.message, "err"); }
-});
-$("rule-form").onsubmit = async (e) => {
-  e.preventDefault();
-  const body = {keyword: $("rule-keyword").value.trim(), reply_text: $("rule-reply").value.trim(), match_type: $("rule-match").value};
-  if(!body.keyword || !body.reply_text) return;
-  try{ await jsend("POST", `/api/rules/${state.ruleKind}`, body); $("rule-keyword").value = ""; $("rule-reply").value = ""; toast("Rule added"); loadRules(); }
-  catch(err){ toast(err.message, "err"); }
-};
-// Mirrors backend/rules_engine.py so the tester matches what the webhook will do.
-function runTest(){
-  const text = $("test-text").value.toLowerCase();
-  const out = $("test-result");
-  if(!text.trim()){ out.innerHTML = ""; return; }
-  const hit = state.rules[state.ruleKind].filter(r => r.is_active).find(r => {
-    const kw = r.keyword.toLowerCase().trim();
-    return r.match_type === "exact" ? text.trim() === kw : text.includes(kw);
-  });
-  out.innerHTML = hit
-    ? `<span class="badge ok">Match: ${esc(hit.keyword)}</span> <span style="margin-left:6px;">→ ${esc(hit.reply_text)}</span>`
-    : `<span class="badge">No match</span> <span class="sub" style="margin-left:6px;">No reply would be sent.</span>`;
-}
-$("test-text").oninput = runTest;
-
-// ---------------------------------------------------------------------------
 // Publish
 // ---------------------------------------------------------------------------
 function updatePreview(){
@@ -962,7 +853,7 @@ async function boot(){
   go(TITLES[start] ? start : "overview");
   loadProfile();
   loadMedia();
-  loadRules();
+  loadStats();
   loadActivity();
   setInterval(() => { loadActivity(); loadStats(); }, 10000);
 }

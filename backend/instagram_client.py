@@ -101,6 +101,19 @@ def delete_comment(comment_id: str):
     return _check(resp)
 
 
+def get_conversations(limit: int = 25):
+    return _get("me/conversations", {
+        "platform": "instagram",
+        "fields": "id,updated_time,participants",
+        "limit": limit,
+    })
+
+
+def get_messages(conversation_id: str):
+    """Newest messages of one conversation (Instagram exposes the latest 20)."""
+    return _get(conversation_id, {"fields": "messages.limit(20){id,created_time,from,to,message}"})
+
+
 def send_dm_reply(recipient_id: str, message: str):
     """Send a reply via the Instagram Messaging API."""
     token, ig_user_id = _credentials()
@@ -157,5 +170,18 @@ def get_publishing_limit():
         resp = client.get(
             f"{GRAPH_API_BASE}/{ig_user_id}/content_publishing_limit",
             params={"fields": "config,quota_usage", "access_token": token},
+        )
+    return _check(resp)
+
+
+def subscribe_webhooks(fields: str = "comments,messages"):
+    """Without this, the app's Callback URL/verify-token can be saved and even
+    show as verified in the dashboard, but Meta still won't send any events for
+    this specific account - each connected account has to opt in separately."""
+    token, _ = _credentials()
+    with httpx.Client(timeout=15) as client:
+        resp = client.post(
+            f"{GRAPH_API_BASE}/me/subscribed_apps",
+            params={"subscribed_fields": fields, "access_token": token},
         )
     return _check(resp)

@@ -52,11 +52,10 @@ export const api = {
   hideComment: (commentId) => send("POST", `/api/comments/${id(commentId)}/hide`, { hide: true }),
   deleteComment: (commentId) => request(`/api/comments/${id(commentId)}`, { method: "DELETE" }),
 
-  // auto-reply rules; kind is "comments" or "dms"
-  rules: (kind) => request(`/api/rules/${kind}`),
-  addRule: (kind, rule) => send("POST", `/api/rules/${kind}`, rule),
-  toggleRule: (kind, ruleId, isActive) => send("PATCH", `/api/rules/${kind}/${ruleId}`, { is_active: isActive }),
-  deleteRule: (kind, ruleId) => request(`/api/rules/${kind}/${ruleId}`, { method: "DELETE" }),
+  // direct messages, always sent by hand
+  dms: () => request("/api/dms"),
+  dmMessages: (conversationId) => request(`/api/dms/${id(conversationId)}`),
+  sendDm: (recipientId, message) => send("POST", `/api/dms/${id(recipientId)}/send`, { message }),
 
   // dashboard data
   stats: () => request("/api/stats"),

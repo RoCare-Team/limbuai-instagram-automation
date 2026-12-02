@@ -23,6 +23,7 @@ export const EVENT_LABELS = {
   auto_dm_reply: "Auto DM reply",
   webhook_received: "Webhook received",
   manual_comment_reply: "Manual reply",
+  manual_dm_reply: "Direct message sent",
   manual_hide_comment: "Comment hidden",
   manual_delete_comment: "Comment deleted",
   publish_post: "Post published",
@@ -30,17 +31,3 @@ export const EVENT_LABELS = {
   logout: "Logout",
   token_refresh: "Token extended",
 };
-
-// Mirrors backend/rules_engine.py so the rule tester predicts what the webhook will do.
-export function findMatchingRule(text, rules) {
-  const t = (text || "").toLowerCase();
-  if (!t.trim()) return null;
-  return (
-    rules
-      .filter((r) => r.is_active)
-      .find((r) => {
-        const kw = r.keyword.toLowerCase().trim();
-        return r.match_type === "exact" ? t.trim() === kw : t.includes(kw);
-      }) || null
-  );
-}

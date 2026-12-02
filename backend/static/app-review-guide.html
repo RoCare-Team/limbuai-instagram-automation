@@ -154,7 +154,7 @@
       <div><h2>Kaunse Instagram API permissions chahiye</h2><div class="tag">Instagram API with Instagram Login (Business Login)</div></div>
     </div>
     <div class="panel">
-      <p>Yeh dashboard jo kaam karta hai (insights, comments manage, DM auto-reply), uske liye Meta ke 4 core scopes chahiye. Har ek ko App Review me alag se submit karna padta hai — apni <b>alag description</b> aur <b>apni alag screencast</b> ke saath (duplicate video/description allowed nahi hai).</p>
+      <p>Yeh dashboard jo kaam karta hai (insights, comments manage, DM reply), uske liye Meta ke 4 core scopes chahiye. Har ek ko App Review me alag se submit karna padta hai — apni <b>alag description</b> aur <b>apni alag screencast</b> ke saath (duplicate video/description allowed nahi hai).</p>
       <div class="perm-grid" style="margin-top:14px;">
         <div class="perm-card">
           <div class="row"><span class="name">instagram_business_basic</span><span class="status have">Login ke sath hi milta hai</span></div>
@@ -163,13 +163,13 @@
         </div>
         <div class="perm-card">
           <div class="row"><span class="name">instagram_business_manage_comments</span><span class="status need">Review chahiye</span></div>
-          <p>Comments read karna, reply karna, hide/delete karna — dono manual (dashboard se) aur automatic (webhook se).</p>
+          <p>Comments read karna, reply karna, hide/delete karna — sab manual, dashboard se.</p>
           <div class="used-by">Dashboard me use: <code>/api/media/:id/comments</code> <code>/api/comments/:id/reply</code> <code>/api/comments/:id/hide</code></div>
         </div>
         <div class="perm-card">
           <div class="row"><span class="name">instagram_business_manage_messages</span><span class="status need">Review chahiye</span></div>
-          <p>DMs bhejne/receive karne ke liye — DM auto-reply rules yahi permission use karte hain.</p>
-          <div class="used-by">Dashboard me use: <code>send_dm_reply()</code> · webhook <code>messaging</code> field</div>
+          <p>DMs padhne aur khud reply karne ke liye. Koi message apne aap nahi jata.</p>
+          <div class="used-by">Dashboard me use: <code>/api/dms</code> <code>/api/dms/:id/send</code></div>
         </div>
         <div class="perm-card">
           <div class="row"><span class="name">instagram_business_manage_insights</span><span class="status need">Review chahiye</span></div>
@@ -210,7 +210,7 @@
       <ol class="script-flow">
         <li><b>Login / permission grant — har video ki shuruaat me</b><span>Dashboard kholo (logged-out state me tumhe "Connect your Instagram business account" screen dikhega) → <b>"Continue with Instagram"</b> button click karo → Instagram ka permission screen aayega jaha saare scopes list honge → <b>"Allow"</b> dabao → wapas dashboard pe aa jaoge with account connected. Ye clip ek baar record karke chaaron videos ke start me laga sakte ho.</span></li>
         <li><b>comments permission → dashboard khol ke ek post click karo</b><span>Comments list dikhao → ek comment pe "Reply" click karke reply bhejo → phir "Hide" ya "Delete" bhi try karo. Ye <code>instagram_business_manage_comments</code> ki video hai.</span></li>
-        <li><b>messages permission → auto-reply rule dikhao</b><span>"Direct Messages" tab kholo → ek keyword rule add karo (jaise "price" → "DM us for pricing!") → phir kisi doosre test-account se us keyword wala DM bhejo aur dikhao ki auto-reply aa gaya (activity log me "auto_dm_reply" entry dikhao). Ye <code>instagram_business_manage_messages</code> ki video hai.</span></li>
+        <li><b>messages permission → khud DM ka reply do</b><span>Doosre test-account se DM bhejo → "Direct messages" kholo → conversation chuno → reply likho → "Send" dabao → Instagram me dikhao ki reply pahunch gaya. Ye <code>instagram_business_manage_messages</code> ki video hai.</span></li>
         <li><b>insights permission → post insights kholo</b><span>Media grid me se koi post click karo → modal me reach/likes/comments/shares/saved ke numbers dikhao. Ye <code>instagram_business_manage_insights</code> ki video hai.</span></li>
         <li><b>content_publish permission → naya post banao</b><span>"Create a post" section tak scroll karo → image choose karo (ya public image URL paste karo) → caption likho → <b>"Publish to Instagram"</b> dabao → "Published!" message dikhao → phir Instagram app/profile kholo aur dikhao ki post sach me live ho gaya. Ye <code>instagram_business_content_publish</code> ki video hai.</span></li>
       </ol>

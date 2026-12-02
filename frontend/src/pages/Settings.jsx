@@ -85,7 +85,7 @@ export default function Settings({ auth, profile, onAuthChanged }) {
       </div>
 
       <div className="card pad section">
-        <div className="h2">Webhook (real-time auto-replies)</div>
+        <div className="h2">Webhook (event notifications)</div>
         <div className="sub" style={{ marginBottom: 14 }}>
           Meta App Dashboard → Instagram → Webhooks. Subscribe to <code>comments</code> and <code>messages</code>. The URL must be
           public HTTPS — use a tunnel like ngrok when testing locally.

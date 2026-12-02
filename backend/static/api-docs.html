@@ -82,12 +82,11 @@ await api("/api/comments/COMMENT_ID/reply", { method: "POST", body: JSON.stringi
   <div class="panel"><div class="ep"><span class="m POST">POST</span><span class="path">/api/comments/{comment_id}/hide</span><span class="perm">instagram_business_manage_comments</span></div><div class="desc">Body: <code>{"hide": true}</code> (false = unhide)</div></div>
   <div class="panel"><div class="ep"><span class="m DELETE">DELETE</span><span class="path">/api/comments/{comment_id}</span><span class="perm">instagram_business_manage_comments</span></div><div class="desc">Comment permanently delete.</div></div>
 
-  <h2>Auto-reply rules</h2>
+  <h2>Direct messages (manual)</h2>
   <div class="panel">
-    <div class="ep"><span class="m GET">GET</span><span class="path">/api/rules/comments</span> <span class="path">/api/rules/dms</span></div>
-    <div class="ep" style="margin-top:8px"><span class="m POST">POST</span><span class="path">/api/rules/comments</span> <span class="path">/api/rules/dms</span></div>
-    <div class="desc">Body: <code>{"keyword":"price","reply_text":"DM us!","match_type":"contains"}</code> — <code>match_type</code>: <code>contains</code> ya <code>exact</code>.</div>
-    <div class="ep" style="margin-top:8px"><span class="m DELETE">DELETE</span><span class="path">/api/rules/comments/{id}</span> <span class="path">/api/rules/dms/{id}</span></div>
+    <div class="ep"><span class="m GET">GET</span><span class="path">/api/dms</span> <span class="path">/api/dms/{conversation_id}</span></div>
+    <div class="ep" style="margin-top:8px"><span class="m POST">POST</span><span class="path">/api/dms/{recipient_id}/send</span><span class="perm">instagram_business_manage_messages</span></div>
+    <div class="desc">Login wale browser se hi chalta hai. Body: <code>{"message":"Hi!"}</code></div>
   </div>
   <div class="panel"><div class="ep"><span class="m GET">GET</span><span class="path">/api/activity?limit=50</span></div><div class="desc">Activity log (manual + auto replies, publish, login).</div></div>
 

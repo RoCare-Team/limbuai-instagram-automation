@@ -4,7 +4,7 @@ import { icons } from "./components/Icons.jsx";
 import PostDrawer from "./components/PostDrawer.jsx";
 import Overview from "./pages/Overview.jsx";
 import Posts from "./pages/Posts.jsx";
-import Rules from "./pages/Rules.jsx";
+import Messages from "./pages/Messages.jsx";
 import Publish from "./pages/Publish.jsx";
 import Activity from "./pages/Activity.jsx";
 import Settings from "./pages/Settings.jsx";
@@ -13,7 +13,7 @@ import LoginGate from "./pages/LoginGate.jsx";
 const VIEWS = [
   { id: "overview", title: "Overview" },
   { id: "posts", title: "Posts & comments" },
-  { id: "rules", title: "Auto-replies" },
+  { id: "messages", title: "Direct messages" },
   { id: "publish", title: "Create post" },
   { id: "activity", title: "Activity" },
   { id: "settings", title: "Settings" },
@@ -58,7 +58,6 @@ export default function App() {
   const [profile, setProfile] = useState(null);
   const [profileError, setProfileError] = useState(null);
   const [media, setMedia] = useState({ items: [], hasMore: false, loading: true, error: null, limit: MEDIA_PAGE });
-  const [rules, setRules] = useState({ comments: [], dms: [] });
   const [stats, setStats] = useState(null);
   const [logs, setLogs] = useState([]);
   const [openPost, setOpenPost] = useState(null);
@@ -117,9 +116,7 @@ export default function App() {
 
   const loadCounts = useCallback(async () => {
     try {
-      const [s, comments, dms] = await Promise.all([api.stats(), api.rules("comments"), api.rules("dms")]);
-      setStats(s);
-      setRules({ comments, dms });
+      setStats(await api.stats());
     } catch {
       /* keep last good values; the next poll retries */
     }
@@ -179,11 +176,10 @@ export default function App() {
   else if (profile) status = ["ok", "Connected"];
 
   const current = VIEWS.find((v) => v.id === view);
-  const ruleCount = rules.comments.length + rules.dms.length;
 
   const pages = {
     overview: (
-      <Overview auth={auth} profile={profile} stats={stats} rules={rules} logs={logs} media={media} go={go} onOpenPost={setOpenPost} />
+      <Overview auth={auth} profile={profile} stats={stats} logs={logs} media={media} go={go} onOpenPost={setOpenPost} />
     ),
     posts: (
       <Posts
@@ -193,7 +189,7 @@ export default function App() {
         onOpenPost={setOpenPost}
       />
     ),
-    rules: <Rules rules={rules} onChanged={loadCounts} />,
+    messages: <Messages username={profile?.username} onSent={refreshAfterAction} />,
     publish: (
       <Publish
         profile={profile}
@@ -223,14 +219,13 @@ export default function App() {
           <div className="mark">L</div>
           <div>
             <b>LimbuAI</b>
-            <small>Instagram Automation</small>
+            <small>Instagram Manager</small>
           </div>
         </div>
         {VIEWS.map((v) => (
           <button key={v.id} className={`nav ${view === v.id ? "active" : ""}`} onClick={() => go(v.id)}>
             {icons[v.id]}
             {v.title}
-            {v.id === "rules" && <span className="count">{ruleCount}</span>}
           </button>
         ))}
         <div className="aside-foot">

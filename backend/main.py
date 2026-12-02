@@ -1,4 +1,4 @@
-from fastapi import FastAPI, Request, Query, HTTPException, UploadFile, File
+from fastapi import Depends, FastAPI, Request, Query, HTTPException, UploadFile, File
 from fastapi.responses import PlainTextResponse, JSONResponse, RedirectResponse, FileResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
@@ -17,15 +17,16 @@ if not __package__:
     __package__ = "backend"
 
 from .config import (
-    VERIFY_TOKEN, APP_SECRET, UPLOAD_DIR, PUBLIC_BASE_URL, REQUIRED_SCOPES,
+    VERIFY_TOKEN, APP_SECRET, IG_APP_SECRET, UPLOAD_DIR, PUBLIC_BASE_URL, REQUIRED_SCOPES,
     FRONTEND_DIST, FRONTEND_URL,
 )
 from . import instagram_client as ig
 from . import oauth
+from . import db
+from . import session
 from .db import (
-    init_db, get_conn, log_activity, log_reply, get_account, save_account, clear_account,
+    init_db, log_activity, log_reply, get_account, save_account, clear_account,
 )
-from .rules_engine import find_matching_reply
 
 app = FastAPI(title="LimbuAI Instagram Automation Dashboard")
 
@@ -102,20 +103,11 @@ def api_media_comments(media_id: str):
 @app.get("/api/stats")
 def api_stats():
     """Counts for the overview cards - all local, no Instagram call."""
-    with get_conn() as conn:
-        def count(table, where="1 = 1"):
-            return conn.execute(f"SELECT COUNT(*) AS n FROM {table} WHERE {where}").fetchone()["n"]
-        return {
-            "comment_rules": count("comment_rules"),
-            "dm_rules": count("dm_rules"),
-            "auto_comment_replies": count(
-                "activity_log", "event_type = 'auto_comment_reply' AND status = 'success'"
-            ),
-            "auto_dm_replies": count(
-                "activity_log", "event_type = 'auto_dm_reply' AND status = 'success'"
-            ),
-            "failures": count("activity_log", "status = 'failed'"),
-        }
+    return {
+        "comment_replies": db.count_activity("manual_comment_reply", "success"),
+        "dm_replies": db.count_activity("manual_dm_reply", "success"),
+        "failures": db.count_activity(status="failed"),
+    }
 
 
 @app.post("/api/comments/{comment_id}/reply")
@@ -164,111 +156,65 @@ def api_delete_comment(comment_id: str):
 
 
 # ---------------------------------------------------------------------------
-# Auto-reply rules management (comments)
+# Direct messages - read and answered by hand from the dashboard. Nothing here is
+# ever sent without someone pressing Send.
 # ---------------------------------------------------------------------------
 
-@app.get("/api/rules/comments")
-def list_comment_rules():
-    with get_conn() as conn:
-        rows = conn.execute("SELECT * FROM comment_rules ORDER BY id DESC").fetchall()
-        return [dict(r) for r in rows]
+IG_SESSION = "ig_session"
+MAX_DM_BYTES = 1000
 
 
-@app.post("/api/rules/comments")
-def create_comment_rule(payload: dict):
-    keyword = payload.get("keyword")
-    reply_text = payload.get("reply_text")
-    match_type = payload.get("match_type", "contains")
-    if not keyword or not reply_text:
-        raise HTTPException(400, "keyword and reply_text are required")
-    with get_conn() as conn:
-        conn.execute(
-            "INSERT INTO comment_rules (keyword, reply_text, match_type) VALUES (?, ?, ?)",
-            (keyword, reply_text, match_type),
-        )
-        conn.commit()
-    return {"status": "created"}
+def require_ig_session(request: Request):
+    account = get_account()
+    if not account:
+        raise ig.NotConnectedError("No Instagram account connected.")
+    session.require(request, IG_SESSION, str(account.get("ig_user_id") or ""), IG_APP_SECRET)
 
 
-@app.delete("/api/rules/comments/{rule_id}")
-def delete_comment_rule(rule_id: int):
-    with get_conn() as conn:
-        conn.execute("DELETE FROM comment_rules WHERE id = ?", (rule_id,))
-        conn.commit()
-    return {"status": "deleted"}
+def _dm_error(e: Exception) -> HTTPException:
+    return HTTPException(502, str(e) if isinstance(e, ig.InstagramAPIError) else "Could not reach Instagram, please try again")
 
 
-# ---------------------------------------------------------------------------
-# Auto-reply rules management (DMs)
-# ---------------------------------------------------------------------------
-
-@app.get("/api/rules/dms")
-def list_dm_rules():
-    with get_conn() as conn:
-        rows = conn.execute("SELECT * FROM dm_rules ORDER BY id DESC").fetchall()
-        return [dict(r) for r in rows]
+@app.get("/api/dms", dependencies=[Depends(require_ig_session)])
+def api_dms():
+    try:
+        return ig.get_conversations()
+    except Exception as e:
+        raise _dm_error(e)
 
 
-@app.post("/api/rules/dms")
-def create_dm_rule(payload: dict):
-    keyword = payload.get("keyword")
-    reply_text = payload.get("reply_text")
-    match_type = payload.get("match_type", "contains")
-    if not keyword or not reply_text:
-        raise HTTPException(400, "keyword and reply_text are required")
-    with get_conn() as conn:
-        conn.execute(
-            "INSERT INTO dm_rules (keyword, reply_text, match_type) VALUES (?, ?, ?)",
-            (keyword, reply_text, match_type),
-        )
-        conn.commit()
-    return {"status": "created"}
+@app.get("/api/dms/{conversation_id}", dependencies=[Depends(require_ig_session)])
+def api_dm_messages(conversation_id: str):
+    try:
+        return ig.get_messages(conversation_id)
+    except Exception as e:
+        raise _dm_error(e)
 
 
-@app.delete("/api/rules/dms/{rule_id}")
-def delete_dm_rule(rule_id: int):
-    with get_conn() as conn:
-        conn.execute("DELETE FROM dm_rules WHERE id = ?", (rule_id,))
-        conn.commit()
-    return {"status": "deleted"}
-
-
-RULE_TABLES = {"comments": "comment_rules", "dms": "dm_rules"}
-
-
-@app.patch("/api/rules/{kind}/{rule_id}")
-def toggle_rule(kind: str, rule_id: int, payload: dict):
-    """Switch a rule on/off without deleting it: {"is_active": true|false}."""
-    table = RULE_TABLES.get(kind)
-    if not table:
-        raise HTTPException(404, "Unknown rule type")
-    is_active = 1 if payload.get("is_active", True) else 0
-    with get_conn() as conn:
-        conn.execute(f"UPDATE {table} SET is_active = ? WHERE id = ?", (is_active, rule_id))
-        conn.commit()
-    return {"status": "updated", "is_active": bool(is_active)}
+@app.post("/api/dms/{recipient_id}/send", dependencies=[Depends(require_ig_session)])
+def api_send_dm(recipient_id: str, payload: dict):
+    message = str(payload.get("message") or "").strip()
+    if not message:
+        raise HTTPException(400, "message is required")
+    if len(message.encode()) > MAX_DM_BYTES:
+        raise HTTPException(400, f"Instagram messages are limited to {MAX_DM_BYTES} bytes")
+    try:
+        result = ig.send_dm_reply(recipient_id, message)
+    except Exception as e:
+        log_activity("manual_dm_reply", str(e) if isinstance(e, ig.InstagramAPIError) else "send failed", status="failed")
+        raise _dm_error(e)
+    # The activity log is readable without a session, so message text stays out of it.
+    log_activity("manual_dm_reply", "direct message sent")
+    return result
 
 
 # ---------------------------------------------------------------------------
-# Reply history (comment replies and DM replies we sent)
+# Reply history (comment replies only: older DM entries hold private text)
 # ---------------------------------------------------------------------------
 
 @app.get("/api/replies")
-def api_replies(kind: str | None = None, media_id: str | None = None, limit: int = 100):
-    where, params = [], []
-    if kind:
-        where.append("kind = ?")
-        params.append(kind)
-    if media_id:
-        where.append("media_id = ?")
-        params.append(media_id)
-    sql = "SELECT * FROM reply_log"
-    if where:
-        sql += " WHERE " + " AND ".join(where)
-    sql += " ORDER BY id DESC LIMIT ?"
-    params.append(limit)
-    with get_conn() as conn:
-        return [dict(r) for r in conn.execute(sql, params).fetchall()]
+def api_replies(media_id: str | None = None, limit: int = 100):
+    return db.list_replies(kind="comment", media_id=media_id, limit=limit)
 
 
 # ---------------------------------------------------------------------------
@@ -277,11 +223,12 @@ def api_replies(kind: str | None = None, media_id: str | None = None, limit: int
 
 @app.get("/api/activity")
 def api_activity(limit: int = 50):
-    with get_conn() as conn:
-        rows = conn.execute(
-            "SELECT * FROM activity_log ORDER BY id DESC LIMIT ?", (limit,)
-        ).fetchall()
-        return [dict(r) for r in rows]
+    logs = db.list_activity(limit=limit)
+    # Older entries of these types stored private message text.
+    for log in logs:
+        if log["event_type"] in ("webhook_received", "auto_dm_reply"):
+            log["detail"] = ""
+    return logs
 
 
 # ---------------------------------------------------------------------------
@@ -371,7 +318,20 @@ def auth_callback(
     except Exception as e:
         log_activity("login", f"token saved but profile fetch failed: {e}", status="failed")
 
-    return _back_to_dashboard(login="success")
+    # Subscribes this specific account to webhook events. The app-level Callback
+    # URL/verify-token being saved is not enough on its own - without this call
+    # Meta silently sends no events for this account, even though the dashboard
+    # shows the webhook as verified.
+    try:
+        ig.subscribe_webhooks()
+        log_activity("webhook_subscribe", "subscribed to comments,messages")
+    except Exception as e:
+        log_activity("webhook_subscribe", str(e), status="failed")
+
+    response = _back_to_dashboard(login="success")
+    session.start(response, IG_SESSION, str((get_account() or {}).get("ig_user_id") or ""),
+                  IG_APP_SECRET, secure=redirect_uri.startswith("https"))
+    return response
 
 
 @app.post("/api/auth/logout")
@@ -399,6 +359,19 @@ def auth_refresh():
     )
     log_activity("token_refresh", "long-lived token extended")
     return {"status": "refreshed", "expires_in": data.get("expires_in")}
+
+
+@app.post("/api/webhooks/subscribe")
+def api_subscribe_webhooks():
+    """Re-run the per-account webhook subscription without a full re-login -
+    useful if it was never done, or Meta silently drops it."""
+    try:
+        result = ig.subscribe_webhooks()
+        log_activity("webhook_subscribe", "subscribed to comments,messages")
+        return result
+    except Exception as e:
+        log_activity("webhook_subscribe", str(e), status="failed")
+        raise HTTPException(500, str(e))
 
 
 # ---------------------------------------------------------------------------
@@ -480,7 +453,8 @@ def api_publish_limit():
 
 
 # ---------------------------------------------------------------------------
-# Webhook: this is what makes auto-reply real-time.
+# Webhook: receives comment/message events. Events are only recorded - replies are
+# always sent by hand from the dashboard.
 # Point your Meta App's webhook URL to: https://your-domain.com/webhook
 # ---------------------------------------------------------------------------
 
@@ -496,12 +470,19 @@ def verify_webhook(
 
 
 def _verify_signature(raw_body: bytes, signature_header: str | None) -> bool:
-    if not APP_SECRET:
-        return True  # skip check if no secret configured (dev mode)
+    # "Instagram API with Instagram Login" signs webhook payloads with the
+    # Instagram app secret, not the Facebook one shown on App Settings > Basic -
+    # try both so this works regardless of which product sent it.
+    secrets = [s for s in (IG_APP_SECRET, APP_SECRET) if s]
+    if not secrets:
+        return True  # skip check if neither secret is configured (dev mode)
     if not signature_header:
         return False
-    expected = "sha256=" + hmac.new(APP_SECRET.encode(), raw_body, hashlib.sha256).hexdigest()
-    return hmac.compare_digest(expected, signature_header)
+    for secret in secrets:
+        expected = "sha256=" + hmac.new(secret.encode(), raw_body, hashlib.sha256).hexdigest()
+        if hmac.compare_digest(expected, signature_header):
+            return True
+    return False
 
 
 @app.post("/webhook")
@@ -512,56 +493,11 @@ async def receive_webhook(request: Request):
         raise HTTPException(403, "Invalid signature")
 
     payload = await request.json()
-    log_activity("webhook_received", str(payload)[:500])
-
-    account = get_account() or {}
-    own_id = str(account.get("ig_user_id") or "")
-
+    # Record only what kind of event arrived: payloads carry private message text.
     for entry in payload.get("entry", []):
-        # --- Comments ---
-        for change in entry.get("changes", []):
-            if change.get("field") == "comments":
-                value = change.get("value", {})
-                # Skip comments written by this account (including our own auto-replies).
-                if own_id and str(value.get("from", {}).get("id", "")) == own_id:
-                    continue
-                comment_id = value.get("id")
-                comment_text = value.get("text", "")
-                reply = find_matching_reply(comment_text, "comment_rules")
-                if reply and comment_id:
-                    context = {
-                        "media_id": value.get("media", {}).get("id"),
-                        "comment_id": comment_id,
-                        "from_id": value.get("from", {}).get("id"),
-                        "from_username": value.get("from", {}).get("username"),
-                        "incoming_text": comment_text,
-                    }
-                    try:
-                        ig.reply_to_comment(comment_id, reply)
-                        log_activity("auto_comment_reply", f"comment_id={comment_id} reply={reply}")
-                        log_reply("comment", "auto", reply, **context)
-                    except Exception as e:
-                        log_activity("auto_comment_reply", str(e), status="failed")
-                        log_reply("comment", "auto", reply, status="failed", error=str(e), **context)
-
-        # --- Direct Messages ---
-        for messaging_event in entry.get("messaging", []):
-            sender_id = messaging_event.get("sender", {}).get("id")
-            message = messaging_event.get("message", {})
-            # Our own outgoing replies come back as echoes - replying to them loops forever.
-            if message.get("is_echo") or (own_id and str(sender_id) == own_id):
-                continue
-            text = message.get("text", "")
-            reply = find_matching_reply(text, "dm_rules")
-            if reply and sender_id:
-                context = {"from_id": sender_id, "incoming_text": text}
-                try:
-                    ig.send_dm_reply(sender_id, reply)
-                    log_activity("auto_dm_reply", f"sender_id={sender_id} reply={reply}")
-                    log_reply("dm", "auto", reply, **context)
-                except Exception as e:
-                    log_activity("auto_dm_reply", str(e), status="failed")
-                    log_reply("dm", "auto", reply, status="failed", error=str(e), **context)
+        kinds = [c.get("field", "change") for c in entry.get("changes", [])]
+        kinds += ["message"] * len(entry.get("messaging", []))
+        log_activity("webhook_received", ", ".join(kinds) or "event")
 
     return JSONResponse({"status": "ok"})
 

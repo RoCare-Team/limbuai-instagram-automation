@@ -3,7 +3,6 @@ import LogRow from "../components/LogRow.jsx";
 
 const FILTERS = [
   { id: "all", label: "All", test: () => true },
-  { id: "auto", label: "Auto-replies", test: (l) => l.event_type.startsWith("auto_") },
   { id: "manual", label: "Manual", test: (l) => l.event_type.startsWith("manual_") },
   { id: "failed", label: "Failed", test: (l) => l.status === "failed" },
 ];
@@ -17,7 +16,7 @@ export default function Activity({ logs }) {
       <div className="section-head">
         <div>
           <div className="h2">Activity log</div>
-          <div className="sub">Webhooks, auto-replies, manual actions and logins. Refreshes every 10 seconds.</div>
+          <div className="sub">Webhooks, manual actions and logins. Refreshes every 10 seconds.</div>
         </div>
         <div className="filters">
           {FILTERS.map((f) => (

@@ -38,16 +38,11 @@ IG_REFRESH_URL = "https://graph.instagram.com/refresh_access_token"
 
 # Vercel's filesystem is read-only except /tmp (which is not persistent).
 ON_VERCEL = bool(os.getenv("VERCEL"))
-DB_PATH = os.getenv(
-    "DB_PATH", "/tmp/ig_dashboard.db" if ON_VERCEL else os.path.join(BASE_DIR, "ig_dashboard.db")
-)
 
-# Optional: Turso (SQLite-compatible, remote) database. When both are set, the
-# app uses Turso instead of a local SQLite file — needed on serverless hosts
-# like Vercel where the local filesystem doesn't persist between requests.
-# Get these from `turso db show <db-name> --url` and `turso db tokens create <db-name>`.
-TURSO_DATABASE_URL = os.getenv("TURSO_DATABASE_URL", "")
-TURSO_AUTH_TOKEN = os.getenv("TURSO_AUTH_TOKEN", "")
+# Activity/account state is stored in MongoDB Atlas rather than a local
+# file, since that filesystem doesn't persist between requests on Vercel.
+# Get this from MongoDB Atlas -> Connect -> Drivers.
+MONGODB_URI = os.getenv("MONGODB_URI", "")
 
 # Folder where images uploaded for publishing are stored. Instagram must be able
 # to download the image over a public URL, so these are served at /uploads/<file>.
@@ -74,7 +69,7 @@ FRONTEND_URL = os.getenv("FRONTEND_URL", "").rstrip("/")
 REQUIRED_SCOPES = [
     "instagram_business_basic",            # profile + media read (auto-granted, no review needed)
     "instagram_business_manage_comments",  # read/reply/hide/delete comments
-    "instagram_business_manage_messages",  # send/receive DMs (auto-reply)
+    "instagram_business_manage_messages",  # send/receive DMs by hand
     "instagram_business_manage_insights",  # media insights (reach, likes, comments, shares, saved)
     "instagram_business_content_publish",  # create and publish posts from the dashboard
 ]

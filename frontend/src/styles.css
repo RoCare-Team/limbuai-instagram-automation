@@ -249,3 +249,14 @@ code, .code { font-family: 'JetBrains Mono', monospace; font-size: 12px; backgro
   .kv { grid-template-columns: 1fr; gap: 2px 0; }
   .kv dd { margin-bottom: 10px; }
 }
+
+/* ---------- inbox ---------- */
+.inbox { display: grid; grid-template-columns: minmax(220px, 300px) minmax(0, 1fr); gap: 18px; align-items: start; }
+.conv { display: flex; flex-direction: column; gap: 2px; width: 100%; padding: 11px 18px; text-align: left; background: none; border: 0; border-top: 1px solid var(--border); color: var(--text); cursor: pointer; overflow-wrap: anywhere; }
+.conv:hover, .conv.active { background: var(--surface-2); }
+.thread { display: flex; flex-direction: column; gap: 8px; max-height: 55vh; overflow-y: auto; margin: 12px 0; }
+.bubble { align-self: flex-start; max-width: 80%; padding: 9px 13px; border-radius: 14px; background: var(--surface-2); overflow-wrap: anywhere; white-space: pre-wrap; }
+.bubble.own { align-self: flex-end; background: var(--ok-bg); }
+.bubble small { display: block; margin-top: 3px; font-size: 11px; color: var(--dim); }
+.grow { flex: 1; width: auto; min-width: 0; }
+@media (max-width: 760px) { .inbox { grid-template-columns: minmax(0, 1fr); } }

@@ -12,12 +12,11 @@ function Stat({ label, value, foot }) {
   );
 }
 
-function Checklist({ auth, profile, rules, logs }) {
+function Checklist({ auth, profile, logs }) {
   const isLocal = /^(localhost|127\.0\.0\.1)$/.test(window.location.hostname);
   const items = [
     [Boolean(auth?.connected && profile), "Instagram account connected", "Check your access token"],
     [Boolean(auth?.app_configured), "Instagram login configured", "Set IG_APP_ID and IG_APP_SECRET in .env"],
-    [rules.comments.length + rules.dms.length > 0, "At least one auto-reply rule", "Add rules under Auto-replies"],
     [!isLocal, "Deployed on a public URL", "Webhooks need public HTTPS (deploy or use ngrok)"],
     [logs.some((l) => l.event_type === "webhook_received"), "Webhook receiving events", "Connect the webhook in Meta App Dashboard"],
   ];
@@ -36,10 +35,7 @@ function Checklist({ auth, profile, rules, logs }) {
   );
 }
 
-export default function Overview({ auth, profile, stats, rules, logs, media, go, onOpenPost }) {
-  const all = [...rules.comments, ...rules.dms];
-  const autoTotal = stats ? stats.auto_comment_replies + stats.auto_dm_replies : null;
-
+export default function Overview({ auth, profile, stats, logs, media, go, onOpenPost }) {
   return (
     <>
       <div className="stats">
@@ -48,16 +44,8 @@ export default function Overview({ auth, profile, stats, rules, logs, media, go,
           value={fmtNum(profile?.media_count)}
           foot={(profile?.account_type || "").replace("_", " ").toLowerCase()}
         />
-        <Stat
-          label="Active rules"
-          value={stats ? all.filter((r) => r.is_active).length : "—"}
-          foot={`${rules.comments.length} comment · ${rules.dms.length} DM`}
-        />
-        <Stat
-          label="Auto-replies sent"
-          value={fmtNum(autoTotal)}
-          foot={stats ? `${stats.auto_comment_replies} comments · ${stats.auto_dm_replies} DMs` : ""}
-        />
+        <Stat label="Comment replies" value={fmtNum(stats?.comment_replies)} foot="sent by you" />
+        <Stat label="Direct messages" value={fmtNum(stats?.dm_replies)} foot="sent by you" />
         <Stat label="Failed events" value={fmtNum(stats?.failures)} foot="from activity log" />
       </div>
 
@@ -78,7 +66,7 @@ export default function Overview({ auth, profile, stats, rules, logs, media, go,
         <div>
           <div className="section card pad">
             <div className="h2">Setup checklist</div>
-            <Checklist auth={auth} profile={profile} rules={rules} logs={logs} />
+            <Checklist auth={auth} profile={profile} logs={logs} />
           </div>
           <div className="section card">
             <div className="row pad" style={{ paddingBottom: 6 }}>
